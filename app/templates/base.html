@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}HoaxRadar ID{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+  </style>
+  {% block head_extra %}{% endblock %}
+</head>
+<body class="bg-[#F9F9FB] text-zinc-900 antialiased">
+  <div class="min-h-screen flex flex-col md:flex-row">
+    <!-- Mobile Header -->
+    <header class="md:hidden flex items-center justify-between bg-white border-b border-zinc-200 px-4 py-3">
+      <a href="/" class="font-semibold text-base tracking-tight text-zinc-900">HoaxRadar ID</a>
+      <button id="mobile-menu-btn" type="button" class="p-2 rounded-lg border border-zinc-200 text-zinc-700 hover:bg-zinc-50" aria-label="Buka menu">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
+    </header>
+
+    <!-- Fixed Sidebar -->
+    <aside id="sidebar" class="hidden md:flex md:flex-col md:w-60 md:shrink-0 bg-white border-r border-zinc-200 md:sticky md:top-0 md:h-screen">
+      <div class="px-5 py-5 border-b border-zinc-200">
+        <a href="/" class="block">
+          <span class="text-base font-semibold tracking-tight text-zinc-900">HoaxRadar ID</span>
+          <span class="block text-xs text-zinc-500 mt-0.5">Klarifikasi & Analisis Hoaks</span>
+        </a>
+      </div>
+
+      <nav class="flex-1 px-3 py-4 space-y-1 text-sm">
+        <p class="px-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-zinc-400">Analisis & Arsip</p>
+        <a href="/" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors {% if active_page == 'cek_fakta' %}bg-zinc-100 text-zinc-900 font-medium{% else %}text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900{% endif %}">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" /></svg>
+          <span>Cek Fakta (AI)</span>
+        </a>
+        <a href="/arsip" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors {% if active_page == 'arsip' %}bg-zinc-100 text-zinc-900 font-medium{% else %}text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900{% endif %}">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10l6 6v8a2 2 0 01-2 2z" /></svg>
+          <span>Arsip Klarifikasi</span>
+        </a>
+        <a href="/tren" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors {% if active_page == 'tren' %}bg-zinc-100 text-zinc-900 font-medium{% else %}text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900{% endif %}">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3v18h18M7 14l4-4 4 3 5-6" /></svg>
+          <span>Tren & Statistik</span>
+        </a>
+
+        <div class="pt-4">
+          <p class="px-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-zinc-400">Sistem</p>
+          <a href="/model" class="flex items-center gap-2.5 px-3 py-2 rounded-lg transition-colors {% if active_page == 'model' %}bg-zinc-100 text-zinc-900 font-medium{% else %}text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900{% endif %}">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" /></svg>
+            <span>Model & Dataset</span>
+          </a>
+        </div>
+      </nav>
+
+      <div class="px-5 py-4 border-t border-zinc-200 text-xs text-zinc-500">
+        Kelompok 2 &middot; Dataset Komdigi
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 min-w-0">
+      <div class="max-w-5xl mx-auto px-6 py-8">
+        {% block content %}{% endblock %}
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const menuBtn = document.getElementById('mobile-menu-btn');
+    const sidebar = document.getElementById('sidebar');
+    if (menuBtn && sidebar) {
+      menuBtn.addEventListener('click', () => {
+        sidebar.classList.toggle('hidden');
+      });
+    }
+
+    // Helper warna badge konsisten untuk dipakai di semua halaman (Zackri, Febri, Qalbi, Ihqfal)
+    window.TOPIC_BADGE_CLASSES = {
+      'Hoaks': 'bg-red-50 text-red-700 border border-red-200',
+      'Penipuan': 'bg-amber-50 text-amber-700 border border-amber-200',
+      'Pejabat Publik': 'bg-blue-50 text-blue-700 border border-blue-200',
+      'Masyarakat Digital': 'bg-teal-50 text-teal-700 border border-teal-200',
+      'Program/Kebijakan': 'bg-slate-100 text-slate-700 border border-slate-200',
+      'Kesehatan': 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+    };
+    window.getTopicBadgeClass = function (topic) {
+      return window.TOPIC_BADGE_CLASSES[topic] || 'bg-zinc-100 text-zinc-700 border border-zinc-200';
+    };
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
+
