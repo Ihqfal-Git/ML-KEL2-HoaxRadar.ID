@@ -3,14 +3,232 @@
 
 {% block content %}
 <div class="space-y-6">
-  <div>
-    <h1 class="text-2xl font-semibold tracking-tight text-zinc-900">Performa Model & Dataset</h1>
-    <p class="text-sm text-zinc-500 mt-1">Transparansi evaluasi model klasifikasi, confusion matrix, dan manajemen pembaruan dataset.</p>
+  <div class="flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-semibold tracking-tight text-zinc-900">Performa Model & Dataset</h1>
+      <p class="text-sm text-zinc-500 mt-1">Transparansi evaluasi klasifikasi multi-kelas, confusion matrix, dan pembaruan dataset.</p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <button id="sync-kaggle-btn" type="button" class="border border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50 disabled:opacity-50 rounded-lg px-3.5 py-2 text-sm font-medium transition">
+        Sync dari Kaggle
+      </button>
+      <label class="border border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50 rounded-lg px-3.5 py-2 text-sm font-medium transition cursor-pointer">
+        <span>Upload CSV</span>
+        <input id="upload-csv-input" type="file" accept=".csv" class="hidden" />
+      </label>
+      <button id="retrain-btn" type="button" class="bg-zinc-900 text-white hover:bg-zinc-800 disabled:opacity-50 rounded-lg px-4 py-2 text-sm font-medium transition">
+        Latih Ulang Model
+      </button>
+    </div>
   </div>
 
-  <div class="bg-white border border-zinc-200 rounded-xl p-6 text-sm text-zinc-600">
-    Halaman dalam pengembangan oleh <span class="font-medium text-zinc-900">Ihqfal</span> (branch <code class="text-xs bg-zinc-100 px-1.5 py-0.5 rounded">ihqfal</code>).
+  <!-- Loading -->
+  <div id="model-loading" class="bg-white border border-zinc-200 rounded-xl p-8 text-center">
+    <div class="inline-block w-5 h-5 border-2 border-zinc-300 border-t-zinc-900 rounded-full animate-spin"></div>
+    <p id="model-loading-text" class="text-sm text-zinc-600 mt-2">Memuat metrik evaluasi model...</p>
+  </div>
+
+  <!-- Error -->
+  <div id="model-error" class="hidden bg-red-50 border border-red-200 rounded-xl p-4 flex items-center justify-between">
+    <p id="model-error-msg" class="text-sm text-red-700"></p>
+    <button id="model-retry" type="button" class="text-xs font-medium text-red-700 underline">Coba lagi</button>
+  </div>
+
+  <!-- Content -->
+  <div id="model-content" class="hidden space-y-6">
+    <!-- Summary -->
+    <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+      <div class="bg-white border border-zinc-200 rounded-xl p-4">
+        <span class="text-xs text-zinc-500">Accuracy</span>
+        <p id="m-accuracy" class="text-2xl font-semibold text-zinc-900 mt-1">-</p>
+      </div>
+      <div class="bg-white border border-zinc-200 rounded-xl p-4">
+        <span class="text-xs text-zinc-500">Macro F1-Score</span>
+        <p id="m-macro-f1" class="text-2xl font-semibold text-zinc-900 mt-1">-</p>
+      </div>
+      <div class="bg-white border border-zinc-200 rounded-xl p-4">
+        <span class="text-xs text-zinc-500">Weighted F1-Score</span>
+        <p id="m-weighted-f1" class="text-2xl font-semibold text-zinc-900 mt-1">-</p>
+      </div>
+      <div class="bg-white border border-zinc-200 rounded-xl p-4">
+        <span class="text-xs text-zinc-500">Total Data Latih + Uji</span>
+        <p id="m-rows" class="text-2xl font-semibold text-zinc-900 mt-1">-</p>
+      </div>
+    </div>
+
+    <div class="bg-white border border-zinc-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-600">
+      <span><strong>Algoritma:</strong> <span id="m-algo">-</span></span>
+      <span><strong>Terakhir Dilatih:</strong> <span id="m-trained-at">-</span></span>
+    </div>
+
+    <!-- Per Class Table -->
+    <div class="bg-white border border-zinc-200 rounded-xl p-5 space-y-3 overflow-x-auto">
+      <h2 class="text-sm font-semibold text-zinc-900">Metrik Evaluasi per Kategori Topik</h2>
+      <table class="w-full text-left border-collapse text-xs">
+        <thead>
+          <tr class="border-b border-zinc-200 text-zinc-500">
+            <th class="py-2 pr-4 font-medium">Topik</th>
+            <th class="py-2 px-3 font-medium">Precision</th>
+            <th class="py-2 px-3 font-medium">Recall</th>
+            <th class="py-2 px-3 font-medium">F1-Score</th>
+            <th class="py-2 pl-3 font-medium text-right">Support (Data Uji)</th>
+          </tr>
+        </thead>
+        <tbody id="per-class-body" class="divide-y divide-zinc-100"></tbody>
+      </table>
+    </div>
+
+    <!-- Confusion Matrix -->
+    <div class="bg-white border border-zinc-200 rounded-xl p-5 space-y-3 overflow-x-auto">
+      <div>
+        <h2 class="text-sm font-semibold text-zinc-900">Confusion Matrix (Data Uji 20%)</h2>
+        <p class="text-xs text-zinc-500 mt-0.5">Baris = Label Aktual, Kolom = Prediksi Model.</p>
+      </div>
+      <table id="cm-table" class="w-full text-center border-collapse text-[11px]"></table>
+    </div>
   </div>
 </div>
 {% endblock %}
 
+{% block scripts %}
+<script>
+  const loadingEl = document.getElementById('model-loading');
+  const loadingTextEl = document.getElementById('model-loading-text');
+  const errorEl = document.getElementById('model-error');
+  const contentEl = document.getElementById('model-content');
+  const retrainBtn = document.getElementById('retrain-btn');
+  const syncKaggleBtn = document.getElementById('sync-kaggle-btn');
+  const uploadCsvInput = document.getElementById('upload-csv-input');
+
+  document.getElementById('model-retry').addEventListener('click', loadMetrics);
+  retrainBtn.addEventListener('click', retrainModel);
+  syncKaggleBtn.addEventListener('click', syncFromKaggle);
+  uploadCsvInput.addEventListener('change', uploadCsvDataset);
+
+  async function loadMetrics() {
+    setBusy(true, 'Memuat metrik evaluasi model...');
+    try {
+      const res = await fetch('/api/model-info');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Gagal memuat metrik.');
+      renderMetrics(data);
+      loadingEl.classList.add('hidden');
+      contentEl.classList.remove('hidden');
+    } catch (err) {
+      loadingEl.classList.add('hidden');
+      document.getElementById('model-error-msg').textContent = err.message;
+      errorEl.classList.remove('hidden');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function retrainModel() {
+    setBusy(true, 'Sedang melatih ulang model dari dataset terbaru...');
+    try {
+      const res = await fetch('/api/retrain', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Gagal melatih ulang model.');
+      renderMetrics(data);
+      loadingEl.classList.add('hidden');
+      contentEl.classList.remove('hidden');
+    } catch (err) {
+      loadingEl.classList.add('hidden');
+      document.getElementById('model-error-msg').textContent = err.message;
+      errorEl.classList.remove('hidden');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function syncFromKaggle() {
+    setBusy(true, 'Mengunduh dataset terbaru dari Kaggle dan melatih ulang model...');
+    try {
+      const res = await fetch('/api/sync-kaggle', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Gagal sinkronisasi dari Kaggle.');
+      renderMetrics(data);
+      loadingEl.classList.add('hidden');
+      contentEl.classList.remove('hidden');
+    } catch (err) {
+      loadingEl.classList.add('hidden');
+      document.getElementById('model-error-msg').textContent = err.message;
+      errorEl.classList.remove('hidden');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function uploadCsvDataset(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const formData = new FormData();
+    formData.append('file', file);
+
+    setBusy(true, `Mengunggah ${file.name} dan melatih ulang model...`);
+    try {
+      const res = await fetch('/api/upload-dataset', { method: 'POST', body: formData });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Gagal mengunggah CSV.');
+      renderMetrics(data);
+      loadingEl.classList.add('hidden');
+      contentEl.classList.remove('hidden');
+    } catch (err) {
+      loadingEl.classList.add('hidden');
+      document.getElementById('model-error-msg').textContent = err.message;
+      errorEl.classList.remove('hidden');
+    } finally {
+      uploadCsvInput.value = '';
+      setBusy(false);
+    }
+  }
+
+  function setBusy(busy, message = '') {
+    retrainBtn.disabled = busy;
+    syncKaggleBtn.disabled = busy;
+    if (busy) {
+      loadingTextEl.textContent = message;
+      loadingEl.classList.remove('hidden');
+      errorEl.classList.add('hidden');
+      contentEl.classList.add('hidden');
+    }
+  }
+
+  function renderMetrics(data) {
+    document.getElementById('m-accuracy').textContent = `${(data.accuracy * 100).toFixed(1)}%`;
+    document.getElementById('m-macro-f1').textContent = `${(data.macro_f1 * 100).toFixed(1)}%`;
+    document.getElementById('m-weighted-f1').textContent = `${(data.weighted_f1 * 100).toFixed(1)}%`;
+    document.getElementById('m-rows').textContent = data.dataset_rows.toLocaleString('id-ID');
+    document.getElementById('m-algo').textContent = data.algorithm;
+    document.getElementById('m-trained-at').textContent = data.trained_at;
+
+    document.getElementById('per-class-body').innerHTML = data.per_class.map(row => `
+      <tr>
+        <td class="py-2.5 pr-4"><span class="px-2 py-0.5 rounded font-medium ${window.getTopicBadgeClass(row.topic)}">${row.topic}</span></td>
+        <td class="py-2.5 px-3 text-zinc-700">${(row.precision * 100).toFixed(1)}%</td>
+        <td class="py-2.5 px-3 text-zinc-700">${(row.recall * 100).toFixed(1)}%</td>
+        <td class="py-2.5 px-3 font-semibold text-zinc-900">${(row.f1 * 100).toFixed(1)}%</td>
+        <td class="py-2.5 pl-3 text-right text-zinc-500">${row.support}</td>
+      </tr>
+    `).join('');
+
+    const classes = data.classes;
+    const cm = data.confusion_matrix;
+    const maxVal = Math.max(...cm.flat(), 1);
+
+    const headerRow = `<tr><th class="p-2 text-left text-zinc-500 border-b border-zinc-200">Aktual \\ Prediksi</th>${classes.map(c => `<th class="p-2 text-zinc-600 border-b border-zinc-200 font-medium">${c}</th>`).join('')}</tr>`;
+    const bodyRows = cm.map((row, rIdx) => {
+      const cells = row.map((val, cIdx) => {
+        const alpha = val === 0 ? 0 : Math.max(0.08, Math.min(0.85, val / maxVal));
+        const bg = rIdx === cIdx ? `rgba(16, 185, 129, ${alpha})` : `rgba(239, 68, 68, ${alpha * 0.6})`;
+        return `<td class="p-2 border border-zinc-100 font-medium text-zinc-800" style="background-color: ${bg}">${val}</td>`;
+      }).join('');
+      return `<tr><td class="p-2 text-left font-medium text-zinc-700 border-r border-zinc-200">${classes[rIdx]}</td>${cells}</tr>`;
+    }).join('');
+
+    document.getElementById('cm-table').innerHTML = `<thead>${headerRow}</thead><tbody>${bodyRows}</tbody>`;
+  }
+
+  loadMetrics();
+</script>
+{% endblock %}
