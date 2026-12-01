@@ -18,7 +18,7 @@
     <!-- Mobile Header -->
     <header class="md:hidden flex items-center justify-between bg-white border-b border-zinc-200 px-4 py-3">
       <a href="/" class="font-semibold text-base tracking-tight text-zinc-900">HoaxRadar ID</a>
-      <button id="mobile-menu-btn" type="button" class="p-2 rounded-lg border border-zinc-200 text-zinc-700 hover:bg-zinc-50" aria-label="Buka menu">
+      <button id="mobile-menu-btn" type="button" aria-expanded="false" aria-controls="sidebar" class="p-2 rounded-lg border border-zinc-200 text-zinc-700 hover:bg-zinc-50" aria-label="Buka menu">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
         </svg>
@@ -26,7 +26,7 @@
     </header>
 
     <!-- Fixed Sidebar -->
-    <aside id="sidebar" class="hidden md:flex md:flex-col md:w-60 md:shrink-0 bg-white border-r border-zinc-200 md:sticky md:top-0 md:h-screen">
+    <aside id="sidebar" class="hidden md:flex flex-col md:w-60 md:shrink-0 bg-white border-b md:border-b-0 md:border-r border-zinc-200 md:sticky md:top-0 md:h-screen">
       <div class="px-5 py-5 border-b border-zinc-200">
         <a href="/" class="block">
           <span class="text-base font-semibold tracking-tight text-zinc-900">HoaxRadar ID</span>
@@ -76,7 +76,9 @@
     const sidebar = document.getElementById('sidebar');
     if (menuBtn && sidebar) {
       menuBtn.addEventListener('click', () => {
-        sidebar.classList.toggle('hidden');
+        const isHidden = sidebar.classList.toggle('hidden');
+        sidebar.classList.toggle('flex', !isHidden);
+        menuBtn.setAttribute('aria-expanded', String(!isHidden));
       });
     }
 
