@@ -3,14 +3,571 @@
 
 {% block content %}
 <div class="space-y-6">
-  <div>
-    <h1 class="text-2xl font-semibold tracking-tight text-zinc-900">Arsip Klarifikasi Komdigi</h1>
-    <p class="text-sm text-zinc-500 mt-1">Telusuri 4.260 artikel klarifikasi hoaks resmi beserta ringkasan dan alasan kategorinya.</p>
+  <!-- Header -->
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h1 class="text-2xl font-semibold tracking-tight text-zinc-900">Arsip Klarifikasi Komdigi</h1>
+      <p class="text-sm text-zinc-500 mt-1">Telusuri arsip klarifikasi hoaks resmi beserta ringkasan dan kata kunci pemicunya.</p>
+    </div>
+    <span id="arsip-total-pill" class="inline-flex items-center px-2.5 py-1 rounded-md bg-white border border-zinc-200 text-xs font-medium text-zinc-600 tabular-nums">
+      Memuat total data...
+    </span>
   </div>
 
-  <div class="bg-white border border-zinc-200 rounded-xl p-6 text-sm text-zinc-600">
-    Halaman dalam pengembangan oleh <span class="font-medium text-zinc-900">Febri</span> (branch <code class="text-xs bg-zinc-100 px-1.5 py-0.5 rounded">febri</code>).
+  <!-- Search & Filter Controls -->
+  <section id="arsip-controls" class="bg-white border border-zinc-200 rounded-xl p-4 space-y-3.5">
+    <form id="arsip-search-form" class="flex flex-col sm:flex-row gap-2.5">
+      <div class="relative flex-1">
+        <svg class="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" />
+        </svg>
+        <input
+          id="arsip-search-input"
+          type="text"
+          autocomplete="off"
+          placeholder="Cari judul atau isi klarifikasi (mis. bansos, Kemensos, WhatsApp)..."
+          class="w-full bg-white border border-zinc-200 rounded-lg pl-9 pr-9 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-900/10 focus:border-zinc-400 transition"
+        />
+        <button
+          id="arsip-clear-btn"
+          type="button"
+          aria-label="Hapus kata kunci pencarian"
+          class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <button
+        type="submit"
+        class="bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg px-4 py-2 text-sm font-medium transition shrink-0"
+      >
+        Cari Arsip
+      </button>
+    </form>
+
+    <!-- Topic Filter Pills -->
+    <div class="flex flex-wrap items-center gap-2" id="topic-pills" role="group" aria-label="Filter kategori topik">
+      <button
+        type="button"
+        data-topic=""
+        class="topic-pill px-3 py-1.5 rounded-lg text-xs font-medium border transition bg-zinc-900 text-white border-zinc-900"
+      >
+        Semua
+      </button>
+      {% for t in topics %}
+      <button
+        type="button"
+        data-topic="{{ t }}"
+        class="topic-pill px-3 py-1.5 rounded-lg text-xs font-medium border transition bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-50 hover:text-zinc-900"
+      >
+        {{ t }}
+      </button>
+      {% endfor %}
+    </div>
+
+    <div id="arsip-meta" class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-zinc-100 text-xs text-zinc-500">
+      <span id="arsip-meta-text">Menyiapkan daftar arsip...</span>
+      <button id="arsip-reset-inline" type="button" class="hidden text-zinc-700 hover:text-zinc-900 font-medium underline underline-offset-2">
+        Reset filter
+      </button>
+    </div>
+  </section>
+
+  <!-- State 1: Loading -->
+  <div id="arsip-loading" class="space-y-4">
+    <div class="flex items-center gap-2 text-xs text-zinc-500">
+      <span class="inline-block w-4 h-4 border-2 border-zinc-300 border-t-zinc-900 rounded-full animate-spin"></span>
+      <span>Memuat daftar klarifikasi Komdigi...</span>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {% for _ in range(6) %}
+      <div class="bg-white border border-zinc-200 rounded-xl overflow-hidden animate-pulse">
+        <div class="h-44 bg-[#F4F4F5]"></div>
+        <div class="p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="h-5 w-20 bg-zinc-100 rounded"></div>
+            <div class="h-4 w-24 bg-zinc-100 rounded"></div>
+          </div>
+          <div class="space-y-2">
+            <div class="h-4 w-full bg-zinc-100 rounded"></div>
+            <div class="h-4 w-4/5 bg-zinc-100 rounded"></div>
+          </div>
+          <div class="h-8 w-36 bg-zinc-100 rounded-lg"></div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- State 2: Error -->
+  <div id="arsip-error" class="hidden bg-red-50 border border-red-200 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+    <div class="flex items-start gap-3">
+      <svg class="w-5 h-5 text-red-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+      </svg>
+      <div>
+        <p class="text-sm font-medium text-red-800">Gagal memuat arsip klarifikasi</p>
+        <p id="arsip-error-msg" class="text-xs text-red-700 mt-0.5">Terjadi kesalahan saat menghubungi server.</p>
+      </div>
+    </div>
+    <button
+      id="arsip-retry-btn"
+      type="button"
+      class="bg-white border border-red-200 text-red-700 hover:bg-red-100 rounded-lg px-3.5 py-2 text-xs font-medium transition"
+    >
+      Coba Lagi
+    </button>
+  </div>
+
+  <!-- State 3: Empty -->
+  <div id="arsip-empty" class="hidden bg-white border border-zinc-200 rounded-xl p-10 text-center space-y-3">
+    <div class="w-10 h-10 mx-auto rounded-lg bg-[#F4F4F5] border border-zinc-200 flex items-center justify-center text-zinc-400">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" />
+      </svg>
+    </div>
+    <div>
+      <h2 class="text-sm font-semibold text-zinc-900">Tidak ada artikel klarifikasi yang cocok</h2>
+      <p id="arsip-empty-msg" class="text-xs text-zinc-500 mt-1">Coba ubah kata kunci pencarian atau pilih kategori topik lain.</p>
+    </div>
+    <button
+      id="arsip-empty-reset"
+      type="button"
+      class="bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg px-4 py-2 text-xs font-medium transition"
+    >
+      Tampilkan Semua Arsip
+    </button>
+  </div>
+
+  <!-- State 4: Success -->
+  <div id="arsip-success" class="hidden space-y-6">
+    <div id="arsip-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4 items-start"></div>
+
+    <!-- Pagination -->
+    <nav
+      id="arsip-pagination"
+      aria-label="Navigasi halaman arsip"
+      class="bg-white border border-zinc-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+    >
+      <span id="pagination-info" class="text-zinc-500 tabular-nums"></span>
+      <div id="pagination-controls" class="flex items-center gap-1.5"></div>
+    </nav>
   </div>
 </div>
 {% endblock %}
 
+{% block scripts %}
+<script>
+  const LIMIT = 12;
+
+  const searchForm = document.getElementById('arsip-search-form');
+  const searchInput = document.getElementById('arsip-search-input');
+  const clearBtn = document.getElementById('arsip-clear-btn');
+  const resetInlineBtn = document.getElementById('arsip-reset-inline');
+  const topicPillsContainer = document.getElementById('topic-pills');
+  const metaTextEl = document.getElementById('arsip-meta-text');
+  const totalPillEl = document.getElementById('arsip-total-pill');
+
+  const loadingEl = document.getElementById('arsip-loading');
+  const errorEl = document.getElementById('arsip-error');
+  const errorMsgEl = document.getElementById('arsip-error-msg');
+  const retryBtn = document.getElementById('arsip-retry-btn');
+  const emptyEl = document.getElementById('arsip-empty');
+  const emptyMsgEl = document.getElementById('arsip-empty-msg');
+  const emptyResetBtn = document.getElementById('arsip-empty-reset');
+  const successEl = document.getElementById('arsip-success');
+  const gridEl = document.getElementById('arsip-grid');
+  const paginationEl = document.getElementById('arsip-pagination');
+  const paginationInfoEl = document.getElementById('pagination-info');
+  const paginationControlsEl = document.getElementById('pagination-controls');
+
+  const initialParams = new URLSearchParams(window.location.search);
+  const state = {
+    q: (initialParams.get('q') || '').trim(),
+    topic: (initialParams.get('topic') || '').trim(),
+    page: Math.max(1, parseInt(initialParams.get('page') || '1', 10) || 1),
+  };
+
+  let activeController = null;
+  let debounceTimer = null;
+
+  function escapeHtml(text) {
+    return String(text ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function safeHttpUrl(url) {
+    const trimmed = String(url ?? '').trim();
+    if (/^https?:\/\//i.test(trimmed)) return trimmed;
+    return '';
+  }
+
+  function formatDateId(dateStr) {
+    const clean = String(dateStr ?? '').trim().slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return clean || '-';
+    const parsed = new Date(`${clean}T00:00:00`);
+    if (Number.isNaN(parsed.getTime())) return clean;
+    return new Intl.DateTimeFormat('id-ID', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    }).format(parsed);
+  }
+
+  function setViewState(view) {
+    loadingEl.classList.toggle('hidden', view !== 'loading');
+    errorEl.classList.toggle('hidden', view !== 'error');
+    emptyEl.classList.toggle('hidden', view !== 'empty');
+    successEl.classList.toggle('hidden', view !== 'success');
+  }
+
+  function syncControlsFromState() {
+    searchInput.value = state.q;
+    clearBtn.classList.toggle('hidden', state.q.length === 0);
+    resetInlineBtn.classList.toggle('hidden', state.q.length === 0 && state.topic.length === 0);
+
+    const pills = topicPillsContainer.querySelectorAll('.topic-pill');
+    pills.forEach((pill) => {
+      const isSelected = (pill.dataset.topic || '') === state.topic;
+      pill.className = isSelected
+        ? 'topic-pill px-3 py-1.5 rounded-lg text-xs font-medium border transition bg-zinc-900 text-white border-zinc-900'
+        : 'topic-pill px-3 py-1.5 rounded-lg text-xs font-medium border transition bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-50 hover:text-zinc-900';
+      pill.setAttribute('aria-pressed', String(isSelected));
+    });
+  }
+
+  function syncBrowserUrl() {
+    const params = new URLSearchParams();
+    if (state.q) params.set('q', state.q);
+    if (state.topic) params.set('topic', state.topic);
+    if (state.page > 1) params.set('page', String(state.page));
+    const queryStr = params.toString();
+    const targetUrl = queryStr ? `/arsip?${queryStr}` : '/arsip';
+    window.history.replaceState(null, '', targetUrl);
+  }
+
+  function buildPlaceholderHtml(hiddenByDefault) {
+    const hiddenClass = hiddenByDefault ? 'hidden ' : '';
+    return `
+      <div class="${hiddenClass}w-full h-full bg-[#F4F4F5] flex flex-col items-center justify-center gap-1.5 text-zinc-400">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 7a2 2 0 012-2h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 16l5-5a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L21 15" />
+        </svg>
+        <span class="text-[11px] font-medium text-zinc-400">Tanpa Pratinjau Gambar</span>
+      </div>
+    `;
+  }
+
+  function renderCard(item, idx) {
+    const imgUrl = safeHttpUrl(item.main_image_url);
+    const articleUrl = safeHttpUrl(item.url);
+    const badgeClass = window.getTopicBadgeClass(item.topic);
+    const panelId = `explanation-panel-${idx}`;
+    const keywords = Array.isArray(item.reason_keywords) ? item.reason_keywords : [];
+
+    const mediaHtml = imgUrl
+      ? `
+        <img
+          src="${escapeHtml(imgUrl)}"
+          alt="${escapeHtml(item.title)}"
+          loading="lazy"
+          class="w-full h-full object-cover"
+          onerror="this.classList.add('hidden'); if (this.nextElementSibling) this.nextElementSibling.classList.remove('hidden');"
+        />
+        ${buildPlaceholderHtml(true)}
+      `
+      : buildPlaceholderHtml(false);
+
+    const keywordsHtml = keywords.length > 0
+      ? keywords
+          .map(
+            (kw) =>
+              `<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-zinc-100 border border-zinc-200 text-[11px] font-medium text-zinc-700">${escapeHtml(kw)}</span>`
+          )
+          .join('')
+      : '<span class="text-xs text-zinc-400">Tidak ada kata kunci spesifik</span>';
+
+    const sourceLinkHtml = articleUrl
+      ? `
+        <a
+          href="${escapeHtml(articleUrl)}"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-900 hover:bg-zinc-50 transition"
+        >
+          <span>Baca Klarifikasi Komdigi</span>
+          <svg class="w-3.5 h-3.5 text-zinc-500" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M9 7h8v8" />
+          </svg>
+        </a>
+      `
+      : '<span class="text-xs text-zinc-400">Tautan sumber tidak tersedia</span>';
+
+    return `
+      <article class="bg-white border border-zinc-200 rounded-xl overflow-hidden flex flex-col">
+        <div class="h-44 bg-[#F4F4F5] border-b border-zinc-100 overflow-hidden">
+          ${mediaHtml}
+        </div>
+
+        <div class="p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium ${badgeClass}">
+              ${escapeHtml(item.topic)}
+            </span>
+            <time class="text-xs text-zinc-500 tabular-nums shrink-0">
+              ${escapeHtml(formatDateId(item.published_at))}
+            </time>
+          </div>
+
+          <h2 class="text-[15px] font-semibold text-zinc-900 leading-snug line-clamp-2">
+            ${escapeHtml(item.title)}
+          </h2>
+
+          <div>
+            <button
+              type="button"
+              data-accordion-toggle="${panelId}"
+              aria-expanded="false"
+              aria-controls="${panelId}"
+              class="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-700 hover:text-zinc-900 bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 rounded-lg px-3 py-1.5 transition"
+            >
+              <span class="accordion-label">Lihat Penjelasan</span>
+              <svg class="accordion-chevron w-3.5 h-3.5 text-zinc-500 transition-transform duration-150" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6" />
+              </svg>
+            </button>
+          </div>
+
+          <div id="${panelId}" class="hidden pt-3 border-t border-zinc-100 space-y-3">
+            <div class="space-y-1">
+              <p class="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Ringkasan</p>
+              <p class="text-xs text-zinc-600 leading-relaxed">${escapeHtml(item.excerpt)}</p>
+            </div>
+
+            <div class="space-y-1.5">
+              <p class="text-[11px] font-medium uppercase tracking-wider text-zinc-400">Kata Kunci Pemicu</p>
+              <div class="flex flex-wrap gap-1.5">${keywordsHtml}</div>
+            </div>
+
+            <div class="pt-1">${sourceLinkHtml}</div>
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
+  function buildPageNumbers(currentPage, totalPages) {
+    if (totalPages <= 5) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    const pages = [1];
+    const start = Math.max(2, currentPage - 1);
+    const end = Math.min(totalPages - 1, currentPage + 1);
+    if (start > 2) pages.push('...');
+    for (let p = start; p <= end; p++) pages.push(p);
+    if (end < totalPages - 1) pages.push('...');
+    pages.push(totalPages);
+    return pages;
+  }
+
+  function renderPagination(data) {
+    const { total, page, total_pages: totalPages, items } = data;
+    if (total === 0 || totalPages <= 1) {
+      paginationEl.classList.add('hidden');
+      return;
+    }
+
+    paginationEl.classList.remove('hidden');
+    const startIdx = (page - 1) * LIMIT + 1;
+    const endIdx = Math.min(total, startIdx + items.length - 1);
+    paginationInfoEl.textContent = `Menampilkan ${startIdx.toLocaleString('id-ID')}–${endIdx.toLocaleString('id-ID')} dari ${total.toLocaleString('id-ID')} artikel`;
+
+    const tokens = buildPageNumbers(page, totalPages);
+    const prevDisabled = page <= 1;
+    const nextDisabled = page >= totalPages;
+
+    const btnBase = 'px-2.5 py-1.5 rounded-lg border text-xs font-medium transition tabular-nums';
+    const prevBtn = `
+      <button type="button" data-page="${page - 1}" ${prevDisabled ? 'disabled' : ''}
+        class="${btnBase} ${prevDisabled ? 'border-zinc-200 text-zinc-300 cursor-not-allowed bg-white' : 'border-zinc-200 text-zinc-700 bg-white hover:bg-zinc-50 hover:text-zinc-900'}">
+        Sebelumnya
+      </button>
+    `;
+
+    const numberBtns = tokens
+      .map((tok) => {
+        if (tok === '...') {
+          return '<span class="px-1.5 text-zinc-400">...</span>';
+        }
+        const isCurrent = tok === page;
+        return `
+          <button type="button" data-page="${tok}"
+            class="${btnBase} ${isCurrent ? 'bg-zinc-900 text-white border-zinc-900' : 'border-zinc-200 text-zinc-700 bg-white hover:bg-zinc-50 hover:text-zinc-900'}">
+            ${tok}
+          </button>
+        `;
+      })
+      .join('');
+
+    const nextBtn = `
+      <button type="button" data-page="${page + 1}" ${nextDisabled ? 'disabled' : ''}
+        class="${btnBase} ${nextDisabled ? 'border-zinc-200 text-zinc-300 cursor-not-allowed bg-white' : 'border-zinc-200 text-zinc-700 bg-white hover:bg-zinc-50 hover:text-zinc-900'}">
+        Berikutnya
+      </button>
+    `;
+
+    paginationControlsEl.innerHTML = `${prevBtn}${numberBtns}${nextBtn}`;
+  }
+
+  async function fetchArchive({ scrollToTop = false } = {}) {
+    if (activeController) activeController.abort();
+    activeController = new AbortController();
+
+    syncControlsFromState();
+    syncBrowserUrl();
+    setViewState('loading');
+
+    const params = new URLSearchParams({
+      q: state.q,
+      topic: state.topic,
+      page: String(state.page),
+      limit: String(LIMIT),
+    });
+
+    try {
+      const res = await fetch(`/api/arsip?${params.toString()}`, {
+        signal: activeController.signal,
+      });
+      if (!res.ok) {
+        let errMsg = `Terjadi gangguan server (HTTP ${res.status}).`;
+        try {
+          const errData = await res.json();
+          if (errData && errData.detail) errMsg = String(errData.detail);
+        } catch (_) {}
+        throw new Error(errMsg);
+      }
+      const data = await res.json();
+
+      if (data.total > 0 && data.total_pages >= 1 && data.page > data.total_pages) {
+        state.page = data.total_pages;
+        return fetchArchive({ scrollToTop });
+      }
+
+      totalPillEl.textContent = `${Number(data.total).toLocaleString('id-ID')} klarifikasi`;
+
+      const filters = [];
+      if (state.topic) filters.push(`kategori "${state.topic}"`);
+      if (state.q) filters.push(`kata kunci "${state.q}"`);
+      const filterSuffix = filters.length > 0 ? ` untuk ${filters.join(' dan ')}` : '';
+
+      if (!data.items || data.items.length === 0) {
+        metaTextEl.textContent = `0 hasil ditemukan${filterSuffix}.`;
+        emptyMsgEl.textContent = filters.length > 0
+          ? `Tidak ditemukan klarifikasi${filterSuffix}.`
+          : 'Belum ada data klarifikasi yang tersedia.';
+        setViewState('empty');
+        return;
+      }
+
+      metaTextEl.textContent = `Ditemukan ${Number(data.total).toLocaleString('id-ID')} klarifikasi${filterSuffix} · Halaman ${data.page} dari ${data.total_pages}`;
+      gridEl.innerHTML = data.items.map((item, idx) => renderCard(item, idx)).join('');
+      renderPagination(data);
+      setViewState('success');
+
+      if (scrollToTop) {
+        document.getElementById('arsip-controls').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      errorMsgEl.textContent = err.message || 'Gagal mengambil data arsip dari server.';
+      metaTextEl.textContent = 'Gagal memuat data arsip.';
+      setViewState('error');
+    }
+  }
+
+  function resetAllFilters() {
+    state.q = '';
+    state.topic = '';
+    state.page = 1;
+    fetchArchive();
+  }
+
+  searchForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    clearTimeout(debounceTimer);
+    state.q = searchInput.value.trim();
+    state.page = 1;
+    fetchArchive();
+  });
+
+  searchInput.addEventListener('input', () => {
+    clearBtn.classList.toggle('hidden', searchInput.value.trim().length === 0);
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => {
+      const nextQ = searchInput.value.trim();
+      if (nextQ !== state.q) {
+        state.q = nextQ;
+        state.page = 1;
+        fetchArchive();
+      }
+    }, 350);
+  });
+
+  clearBtn.addEventListener('click', () => {
+    clearTimeout(debounceTimer);
+    searchInput.value = '';
+    state.q = '';
+    state.page = 1;
+    fetchArchive();
+  });
+
+  topicPillsContainer.addEventListener('click', (e) => {
+    const pill = e.target.closest('.topic-pill');
+    if (!pill) return;
+    const nextTopic = pill.dataset.topic || '';
+    if (nextTopic === state.topic) return;
+    state.topic = nextTopic;
+    state.page = 1;
+    fetchArchive();
+  });
+
+  gridEl.addEventListener('click', (e) => {
+    const toggleBtn = e.target.closest('[data-accordion-toggle]');
+    if (!toggleBtn) return;
+    const panelId = toggleBtn.getAttribute('data-accordion-toggle');
+    const panel = document.getElementById(panelId);
+    if (!panel) return;
+
+    const willOpen = panel.classList.contains('hidden');
+    panel.classList.toggle('hidden', !willOpen);
+    toggleBtn.setAttribute('aria-expanded', String(willOpen));
+
+    const labelEl = toggleBtn.querySelector('.accordion-label');
+    const chevronEl = toggleBtn.querySelector('.accordion-chevron');
+    if (labelEl) labelEl.textContent = willOpen ? 'Tutup Penjelasan' : 'Lihat Penjelasan';
+    if (chevronEl) chevronEl.classList.toggle('rotate-180', willOpen);
+  });
+
+  paginationControlsEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-page]');
+    if (!btn || btn.disabled) return;
+    const nextPage = parseInt(btn.dataset.page, 10);
+    if (!nextPage || nextPage === state.page) return;
+    state.page = nextPage;
+    fetchArchive({ scrollToTop: true });
+  });
+
+  retryBtn.addEventListener('click', () => fetchArchive());
+  resetInlineBtn.addEventListener('click', resetAllFilters);
+  emptyResetBtn.addEventListener('click', resetAllFilters);
+
+  fetchArchive();
+</script>
+{% endblock %}
