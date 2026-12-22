@@ -24,3 +24,8 @@ def load_dataset() -> pd.DataFrame:
 
     return df
 
+
+def clear_dataset_cache() -> None:
+    """Bersihkan cache dataset agar pembaruan CSV langsung terbaca."""
+    load_dataset.cache_clear()
+

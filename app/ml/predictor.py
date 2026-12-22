@@ -1,10 +1,6 @@
-"""Fungsi prediksi topik & cosine similarity matcher (Penanggung jawab: Zackri)."""
-
-from __future__ import annotations
-
+"""Inferensi topik hoaks, kata kunci pemicu, dan cosine similarity matcher."""
 from functools import lru_cache
-from typing import Any
-
+import re
 import joblib
 import numpy as np
 from sklearn.metrics.pairwise import cosine_similarity
@@ -14,143 +10,91 @@ from app.ml.train import clean_text
 
 
 @lru_cache(maxsize=1)
-def _load_classifier():
-    if not CLASSIFIER_PATH.exists():
-        raise FileNotFoundError(
-            f"Model classifier tidak ditemukan di {CLASSIFIER_PATH}. "
-            "Jalankan 'python -m app.ml.train' terlebih dahulu."
-        )
-    return joblib.load(CLASSIFIER_PATH)
+def _load_artifacts():
+    if not CLASSIFIER_PATH.exists() or not MATCHER_PATH.exists():
+        raise FileNotFoundError("Model belum dilatih. Jalankan python -m app.ml.train terlebih dahulu.")
+    classifier = joblib.load(CLASSIFIER_PATH)
+    matcher = joblib.load(MATCHER_PATH)
+    return classifier, matcher
 
 
-@lru_cache(maxsize=1)
-def _load_matcher() -> dict[str, Any]:
-    if not MATCHER_PATH.exists():
-        raise FileNotFoundError(
-            f"Model similarity matcher tidak ditemukan di {MATCHER_PATH}. "
-            "Jalankan 'python -m app.ml.train' terlebih dahulu."
-        )
-    return joblib.load(MATCHER_PATH)
+def reload_models() -> None:
+    """Bersihkan cache model agar model baru setelah retrain langsung aktif."""
+    _load_artifacts.cache_clear()
 
 
-def clear_model_cache() -> None:
-    """Bersihkan cache model di memori (dipanggil setelah retrain)."""
-    _load_classifier.cache_clear()
-    _load_matcher.cache_clear()
-
-
-def _extract_trigger_keywords(
-    classifier, cleaned_text: str, predicted_topic: str, top_k: int = 5
-) -> list[str]:
-    """Ambil 3-5 kata/frasa paling berpengaruh dari teks input untuk kelas prediksi."""
-    if not cleaned_text:
-        return []
-
+def _extract_trigger_keywords(classifier, cleaned: str, top_k: int = 5) -> list[str]:
     tfidf = classifier.named_steps["tfidf"]
-    clf = classifier.named_steps["clf"]
-    vec = tfidf.transform([cleaned_text])
-    indices = vec.nonzero()[1]
-    if len(indices) == 0:
-        return [tok for tok in cleaned_text.split()[:top_k]]
-
-    feature_names = tfidf.get_feature_names_out()
-    weights = vec.data
-
-    classes = list(clf.classes_)
-    class_idx = classes.index(predicted_topic) if predicted_topic in classes else 0
-
-    coef_vector = None
-    calibrated = getattr(clf, "calibrated_classifiers_", None)
-    if calibrated:
-        coefs = []
-        for cal in calibrated:
-            est = getattr(cal, "estimator", None)
-            if est is not None and hasattr(est, "coef_"):
-                coef_mat = est.coef_
-                if coef_mat.ndim == 2 and class_idx < coef_mat.shape[0]:
-                    coefs.append(coef_mat[class_idx])
-        if coefs:
-            coef_vector = np.mean(coefs, axis=0)
-
-    scored_terms: list[tuple[float, str]] = []
-    for col_idx, tfidf_val in zip(indices, weights):
-        term = str(feature_names[col_idx])
-        if coef_vector is not None:
-            class_boost = max(float(coef_vector[col_idx]), 0.0)
-            score = float(tfidf_val) * (1.0 + class_boost)
-        else:
-            score = float(tfidf_val)
-        scored_terms.append((score, term))
-
-    scored_terms.sort(key=lambda item: item[0], reverse=True)
-
-    keywords: list[str] = []
-    for _, term in scored_terms:
-        if term not in keywords:
-            keywords.append(term)
-        if len(keywords) >= top_k:
-            break
-    return keywords
-
-
-def _find_similar_articles(matcher: dict[str, Any], cleaned_text: str, top_k: int = 3) -> list[dict[str, Any]]:
-    """Cari top_k artikel Klarifikasi Komdigi paling mirip via Cosine Similarity."""
-    if not cleaned_text:
+    vec = tfidf.transform([cleaned])
+    if vec.nnz == 0:
         return []
-
-    query_vec = matcher["vectorizer"].transform([cleaned_text])
-    scores = cosine_similarity(query_vec, matcher["matrix"]).ravel()
-    top_indices = np.argsort(scores)[::-1][:top_k]
-
-    articles = matcher["articles"]
-    results: list[dict[str, Any]] = []
-    for idx in top_indices:
-        meta = articles[int(idx)]
-        results.append(
-            {
-                "title": meta["title"],
-                "topic": meta["topic"],
-                "published_at": meta["published_at"],
-                "similarity": round(float(scores[int(idx)] * 100), 1),
-                "excerpt": meta["excerpt"],
-                "url": meta["url"],
-            }
-        )
-    return results
+    feature_names = tfidf.get_feature_names_out()
+    indices = vec.indices
+    scores = vec.data
+    top_order = np.argsort(scores)[::-1][:top_k]
+    return [str(feature_names[indices[i]]) for i in top_order]
 
 
-def predict_text(text: str) -> dict[str, Any]:
-    """Prediksi kategori modus hoaks, kata pemicu, dan artikel Komdigi paling mirip."""
-    raw_text = (text or "").strip()
-    if len(raw_text) < 10:
-        raise ValueError("Teks input terlalu pendek (minimal 10 karakter).")
+def predict_text(text: str) -> dict:
+    """Prediksi topik hoaks, probabilitas Top 3, kata pemicu, dan 3 artikel mirip."""
+    classifier, matcher = _load_artifacts()
+    cleaned = clean_text(text)
 
-    cleaned = clean_text(raw_text)
     if not cleaned:
-        # Fallback minimal bila seluruh kata terhapus stopword/simbol
-        cleaned = raw_text.lower()
-
-    classifier = _load_classifier()
-    matcher = _load_matcher()
+        cleaned = text.lower().strip()
 
     probs = classifier.predict_proba([cleaned])[0]
     classes = list(classifier.classes_)
+    sorted_idx = np.argsort(probs)[::-1]
 
-    ranked = sorted(
-        zip(classes, probs),
-        key=lambda item: float(item[1]),
-        reverse=True,
-    )
-
-    predicted_topic = str(ranked[0][0])
-    confidence = round(float(ranked[0][1] * 100), 1)
     top_topics = [
-        {"topic": str(topic), "probability": round(float(prob * 100), 1)}
-        for topic, prob in ranked[:3]
+        {
+            "topic": classes[i],
+            "probability": round(float(probs[i]) * 100, 1),
+        }
+        for i in sorted_idx[:3]
     ]
 
-    trigger_keywords = _extract_trigger_keywords(classifier, cleaned, predicted_topic, top_k=5)
-    similar_articles = _find_similar_articles(matcher, cleaned, top_k=3)
+    predicted_topic = top_topics[0]["topic"]
+    confidence = top_topics[0]["probability"]
+    trigger_keywords = _extract_trigger_keywords(classifier, cleaned, top_k=5)
+
+    # Cosine similarity terhadap judul+isi maupun judul saja (ambil nilai tertinggi)
+    cleaned_for_match = clean_text(re.sub(r"^\[.*?\]\s*", "", text)) or cleaned
+    query_vec = matcher["vectorizer"].transform([cleaned_for_match])
+    sims_full = cosine_similarity(query_vec, matcher["matrix"]).flatten()
+    if "title_matrix" in matcher:
+        sims_title = cosine_similarity(query_vec, matcher["title_matrix"]).flatten()
+        sims = np.maximum(sims_full, sims_title)
+    else:
+        sims = sims_full
+    sorted_sim_idx = np.argsort(sims)[::-1]
+
+    def _build_article(idx: int) -> dict:
+        art = matcher["articles"][idx]
+        return {
+            "title": art["title"],
+            "topic": art["topic"],
+            "published_at": art["published_at"],
+            "similarity": round(float(sims[idx]) * 100, 1),
+            "excerpt": art["excerpt"],
+            "url": art["url"],
+        }
+
+    min_similarity_pct = 5.0
+    similar_articles = []
+    similar_by_topic: dict[str, list[dict]] = {cls: [] for cls in classes}
+
+    for idx in sorted_sim_idx:
+        sim_score = float(sims[idx]) * 100
+        if sim_score < min_similarity_pct:
+            break
+        item = _build_article(int(idx))
+        similar_articles.append(item)
+
+        topic_name = item["topic"]
+        if topic_name in similar_by_topic:
+            similar_by_topic[topic_name].append(item)
 
     return {
         "predicted_topic": predicted_topic,
@@ -158,4 +102,5 @@ def predict_text(text: str) -> dict[str, Any]:
         "top_topics": top_topics,
         "trigger_keywords": trigger_keywords,
         "similar_articles": similar_articles,
+        "similar_by_topic": similar_by_topic,
     }

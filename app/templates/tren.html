@@ -1,17 +1,244 @@
 {% extends "base.html" %}
 {% block title %}Tren & Statistik — HoaxRadar ID{% endblock %}
 
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+{% endblock %}
+
 {% block content %}
 <div class="space-y-6">
   <div>
-    <h1 class="text-2xl font-semibold tracking-tight text-zinc-900">Tren & Statistik Hoaks</h1>
-    <p class="text-sm text-zinc-500 mt-1">Visualisasi tren bulanan, distribusi 6 kategori topik, dan artikel dengan
-      jumlah pembaca tertinggi.</p>
+    <h1 class="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">Tren & Statistik Hoaks</h1>
+    <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Ringkasan tren bulanan, distribusi 6 kategori topik, dan artikel dengan pembaca tertinggi.</p>
   </div>
 
-  <div class="bg-white border border-zinc-200 rounded-xl p-6 text-sm text-zinc-600">
-    Halaman dalam pengembangan oleh <span class="font-medium text-zinc-900">Qalbi</span> (branch <code
-      class="text-xs bg-zinc-100 px-1.5 py-0.5 rounded">qalbi</code>).
+  <!-- Loading -->
+  <div id="tren-loading" class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-8 text-center">
+    <div class="inline-block w-5 h-5 border-2 border-zinc-300 dark:border-zinc-700 border-t-zinc-900 dark:border-t-zinc-100 rounded-full animate-spin"></div>
+    <p class="text-sm text-zinc-600 dark:text-zinc-400 mt-2">Mengolah statistik dataset Komdigi...</p>
+  </div>
+
+  <!-- Error -->
+  <div id="tren-error" class="hidden bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-xl p-4 flex items-center justify-between animate-shake">
+    <p id="tren-error-msg" class="text-sm text-red-700 dark:text-red-300"></p>
+    <button id="tren-retry" type="button" class="text-xs font-medium text-red-700 dark:text-red-300 underline">Coba lagi</button>
+  </div>
+
+  <!-- Content -->
+  <div id="tren-content" class="hidden space-y-6 animate-fade-in-up">
+    <!-- KPI Cards (Sama Rata + 1 Kartu Kontras Tinggi) -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-stretch">
+      <div class="bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border border-zinc-900 dark:border-zinc-100 rounded-xl p-4 flex flex-col justify-between">
+        <span class="text-xs font-medium text-zinc-300 dark:text-zinc-600">Total Artikel Klarifikasi</span>
+        <p id="kpi-total" class="text-2xl font-semibold mt-2">-</p>
+      </div>
+      <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors rounded-xl p-4 flex flex-col justify-between">
+        <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Topik Dominan</span>
+        <p id="kpi-top" class="text-2xl font-semibold text-zinc-900 dark:text-zinc-100 mt-2">-</p>
+      </div>
+      <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors rounded-xl p-4 flex flex-col justify-between">
+        <span class="text-xs font-medium text-zinc-500 dark:text-zinc-400">Rentang Periode Data</span>
+        <p id="kpi-range" class="text-2xl font-semibold text-zinc-900 dark:text-zinc-100 mt-2">-</p>
+      </div>
+    </div>
+
+    <!-- Charts -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h2 id="trend-chart-title" class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Tren Klarifikasi (Dari Awal)</h2>
+          <div id="trend-range-tabs" class="inline-flex rounded-lg border border-zinc-200 dark:border-zinc-700 p-0.5 bg-[#F9F9FB] dark:bg-zinc-950 text-[11px]">
+            <button type="button" data-range="all" class="trend-tab px-2.5 py-1 rounded-md font-medium transition">Dari Awal</button>
+            <button type="button" data-range="yearly" class="trend-tab px-2.5 py-1 rounded-md font-medium transition">Tahunan</button>
+            <button type="button" data-range="monthly" class="trend-tab px-2.5 py-1 rounded-md font-medium transition">Bulanan</button>
+            <button type="button" data-range="weekly" class="trend-tab px-2.5 py-1 rounded-md font-medium transition">Mingguan</button>
+          </div>
+        </div>
+        <div class="h-64">
+          <canvas id="monthly-chart"></canvas>
+        </div>
+      </div>
+
+      <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5">
+        <h2 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100 mb-3">Distribusi 6 Kategori Topik</h2>
+        <div class="h-64">
+          <canvas id="topic-chart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Viewed -->
+    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 space-y-3">
+      <h2 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Top 5 Klarifikasi Paling Banyak Dilihat</h2>
+      <div id="top-viewed-list" class="divide-y divide-zinc-100 dark:divide-zinc-800"></div>
+    </div>
   </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let monthlyChart = null;
+  let topicChart = null;
+  let cachedTrenData = null;
+  let activeTrendRange = 'all';
+
+  const TREND_TITLES = {
+    all: 'Tren Klarifikasi (Dari Awal)',
+    yearly: 'Tren Klarifikasi per Tahun',
+    monthly: 'Tren Klarifikasi 12 Bulan Terakhir',
+    weekly: 'Tren Klarifikasi 16 Minggu Terakhir'
+  };
+
+  document.getElementById('tren-retry').addEventListener('click', loadTren);
+  document.querySelectorAll('.trend-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeTrendRange = btn.dataset.range;
+      updateTrendTabs();
+      if (cachedTrenData) renderTrendChart();
+    });
+  });
+
+  window.addEventListener('themechange', () => {
+    if (cachedTrenData) {
+      renderTrendChart();
+      renderTopicChart(cachedTrenData.topic_distribution);
+    }
+  });
+
+  function updateTrendTabs() {
+    document.getElementById('trend-chart-title').textContent = TREND_TITLES[activeTrendRange] || 'Tren Klarifikasi';
+    document.querySelectorAll('.trend-tab').forEach(btn => {
+      const isActive = btn.dataset.range === activeTrendRange;
+      btn.className = isActive
+        ? 'trend-tab px-2.5 py-1 rounded-md font-medium transition bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900'
+        : 'trend-tab px-2.5 py-1 rounded-md font-medium transition text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100';
+    });
+  }
+  updateTrendTabs();
+
+  function getChartColors() {
+    const isDark = document.documentElement.classList.contains('dark');
+    return {
+      line: isDark ? '#F4F4F5' : '#18181B',
+      fill: isDark ? 'rgba(244, 244, 245, 0.08)' : 'rgba(24, 24, 27, 0.08)',
+      grid: isDark ? '#27272A' : '#F4F4F5',
+      tick: isDark ? '#A1A1AA' : '#71717A'
+    };
+  }
+
+  async function loadTren() {
+    const loading = document.getElementById('tren-loading');
+    const error = document.getElementById('tren-error');
+    const content = document.getElementById('tren-content');
+
+    loading.classList.remove('hidden');
+    error.classList.add('hidden');
+    content.classList.add('hidden');
+
+    try {
+      const res = await fetch('/api/tren');
+      if (!res.ok) throw new Error('Gagal memuat data statistik.');
+      const data = await res.json();
+      cachedTrenData = data;
+
+      document.getElementById('kpi-total').textContent = data.summary.total_articles.toLocaleString('id-ID');
+      document.getElementById('kpi-top').textContent = data.summary.top_topic;
+      document.getElementById('kpi-range').textContent = data.summary.date_range;
+
+      renderTrendChart();
+      renderTopicChart(data.topic_distribution);
+      renderTopViewed(data.top_viewed);
+
+      loading.classList.add('hidden');
+      content.classList.remove('hidden');
+    } catch (err) {
+      loading.classList.add('hidden');
+      document.getElementById('tren-error-msg').textContent = err.message;
+      error.classList.remove('hidden');
+    }
+  }
+
+  function renderTrendChart() {
+    const views = cachedTrenData.trend_views || {};
+    const items = views[activeTrendRange] || cachedTrenData.monthly_trend || [];
+    if (monthlyChart) monthlyChart.destroy();
+    const colors = getChartColors();
+    const ctx = document.getElementById('monthly-chart');
+    monthlyChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: items.map(i => i.label || i.month),
+        datasets: [{
+          label: 'Jumlah Artikel',
+          data: items.map(i => i.count),
+          borderColor: colors.line,
+          backgroundColor: colors.fill,
+          borderWidth: 2,
+          tension: 0.25,
+          fill: true,
+          pointRadius: items.length > 30 ? 2 : 3.5
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { display: false }, ticks: { maxTicksLimit: 8, color: colors.tick, font: { size: 11 } } },
+          y: { beginAtZero: true, grid: { color: colors.grid }, ticks: { color: colors.tick, font: { size: 11 } } }
+        }
+      }
+    });
+  }
+
+  function renderTopicChart(items) {
+    if (topicChart) topicChart.destroy();
+    const colors = getChartColors();
+    const ctx = document.getElementById('topic-chart');
+    topicChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: items.map(i => i.topic),
+        datasets: [{
+          label: 'Jumlah Artikel',
+          data: items.map(i => i.count),
+          backgroundColor: items.map((i, idx) => idx === 0 ? '#EA3800' : (document.documentElement.classList.contains('dark') ? '#52525B' : '#3F3F46')),
+          borderRadius: 6
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { beginAtZero: true, grid: { color: colors.grid }, ticks: { color: colors.tick, font: { size: 11 } } },
+          y: { grid: { display: false }, ticks: { color: colors.tick, font: { size: 11 } } }
+        }
+      }
+    });
+  }
+
+  function renderTopViewed(items) {
+    const container = document.getElementById('top-viewed-list');
+    container.innerHTML = items.map((item, idx) => `
+      <div class="py-3.5 first:pt-0 last:pb-0 flex items-start justify-between gap-4">
+        <div class="flex gap-3.5 items-start min-w-0">
+          <span class="w-6 shrink-0 text-xs font-mono font-semibold text-zinc-400 dark:text-zinc-500 pt-0.5">${String(idx + 1).padStart(2, '0')}</span>
+          <div class="space-y-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              ${window.renderTopicChip(item.topic)}
+              <span class="text-xs text-zinc-400 dark:text-zinc-500">${window.escapeHtml(item.published_at)}</span>
+            </div>
+            <a href="${window.escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer" class="block text-sm font-medium text-zinc-900 dark:text-zinc-100 hover:underline leading-snug">${window.escapeHtml(item.title)}</a>
+          </div>
+        </div>
+        <span class="text-xs font-semibold text-zinc-700 dark:text-zinc-300 shrink-0 pt-0.5">${item.view_count.toLocaleString('id-ID')} views</span>
+      </div>
+    `).join('');
+  }
+
+  loadTren();
+</script>
 {% endblock %}
