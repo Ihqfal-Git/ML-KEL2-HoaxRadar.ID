@@ -5,68 +5,102 @@
 <div class="space-y-6">
   <div class="flex flex-wrap items-center justify-between gap-4">
     <div>
-      <h1 class="text-2xl font-semibold tracking-tight text-zinc-900">Performa Model & Dataset</h1>
-      <p class="text-sm text-zinc-500 mt-1">Transparansi evaluasi klasifikasi multi-kelas, confusion matrix, dan pembaruan dataset.</p>
+      <h1 class="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">Performa Model & Dataset</h1>
+      <p class="text-sm text-zinc-500 dark:text-zinc-400 mt-1">Transparansi evaluasi klasifikasi multi-kelas, confusion matrix, dan pembaruan dataset.</p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <button id="sync-kaggle-btn" type="button" class="border border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50 disabled:opacity-50 rounded-lg px-3.5 py-2 text-sm font-medium transition">
+      <button id="sync-kaggle-btn" type="button" class="border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 disabled:opacity-50 rounded-lg px-3.5 py-2 text-sm font-medium transition">
         Sync dari Kaggle
       </button>
-      <label class="border border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50 rounded-lg px-3.5 py-2 text-sm font-medium transition cursor-pointer">
+      <label class="border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-200 hover:bg-zinc-50 dark:hover:bg-zinc-800 rounded-lg px-3.5 py-2 text-sm font-medium transition cursor-pointer">
         <span>Upload CSV</span>
         <input id="upload-csv-input" type="file" accept=".csv" class="hidden" />
       </label>
-      <button id="retrain-btn" type="button" class="bg-zinc-900 text-white hover:bg-zinc-800 disabled:opacity-50 rounded-lg px-4 py-2 text-sm font-medium transition">
+      <button id="retrain-btn" type="button" class="bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-800 dark:hover:bg-zinc-200 disabled:opacity-50 rounded-lg px-4 py-2 text-sm font-medium transition">
         Latih Ulang Model
       </button>
     </div>
   </div>
 
+  <!-- Success Toast Banner -->
+  <div id="model-success-banner" class="hidden bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 rounded-xl px-4 py-3 flex items-center justify-between text-sm text-emerald-800 dark:text-emerald-300 animate-fade-in-up">
+    <span id="model-success-msg"></span>
+    <button type="button" onclick="document.getElementById('model-success-banner').classList.add('hidden')" class="text-xs underline">Tutup</button>
+  </div>
+
   <!-- Loading -->
-  <div id="model-loading" class="bg-white border border-zinc-200 rounded-xl p-8 text-center">
-    <div class="inline-block w-5 h-5 border-2 border-zinc-300 border-t-zinc-900 rounded-full animate-spin"></div>
-    <p id="model-loading-text" class="text-sm text-zinc-600 mt-2">Memuat metrik evaluasi model...</p>
+  <div id="model-loading" class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-8 text-center">
+    <div class="inline-block w-5 h-5 border-2 border-zinc-300 dark:border-zinc-700 border-t-zinc-900 dark:border-t-zinc-100 rounded-full animate-spin"></div>
+    <p id="model-loading-text" class="text-sm text-zinc-600 dark:text-zinc-400 mt-2">Memuat metrik evaluasi model...</p>
   </div>
 
   <!-- Error -->
-  <div id="model-error" class="hidden bg-red-50 border border-red-200 rounded-xl p-4 flex items-center justify-between">
-    <p id="model-error-msg" class="text-sm text-red-700"></p>
-    <button id="model-retry" type="button" class="text-xs font-medium text-red-700 underline">Coba lagi</button>
+  <div id="model-error" class="hidden bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-xl p-4 flex items-center justify-between animate-shake">
+    <p id="model-error-msg" class="text-sm text-red-700 dark:text-red-300"></p>
+    <button id="model-retry" type="button" class="text-xs font-medium text-red-700 dark:text-red-300 underline">Coba lagi</button>
+  </div>
+
+  <!-- Pipeline Stages (Dropdown Simulasi Pengolahan Data — Selalu tampil saat live streaming maupun selesai) -->
+  <div id="pipeline-section" class="hidden bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 space-y-3 animate-fade-in-up">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h2 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Alur Pemrosesan Data & Training (Live Output)</h2>
+        <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">Setiap tahap berjalan berurutan dan menampilkan cuplikan hasilnya. Klik tiap tahap untuk buka/tutup.</p>
+      </div>
+      <button id="toggle-all-stages" type="button" title="Buka / Tutup Semua Tahap" aria-label="Buka / Tutup Semua Tahap" class="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-zinc-200 dark:border-zinc-700 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition">
+        <svg id="toggle-all-icon" class="w-4 h-4 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M7 13l5 5 5-5M7 6l5 5 5-5" />
+        </svg>
+      </button>
+    </div>
+    <div id="pipeline-stages-list" class="divide-y divide-zinc-100 dark:divide-zinc-800 border-t border-zinc-100 dark:border-zinc-800 pt-1"></div>
   </div>
 
   <!-- Content -->
-  <div id="model-content" class="hidden space-y-6">
-    <!-- Summary -->
-    <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
-      <div class="bg-white border border-zinc-200 rounded-xl p-4">
-        <span class="text-xs text-zinc-500">Accuracy</span>
-        <p id="m-accuracy" class="text-2xl font-semibold text-zinc-900 mt-1">-</p>
+  <div id="model-content" class="hidden space-y-6 animate-fade-in-up">
+    <!-- Summary (Sama Rata + 1 Kartu Kontras Tinggi) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+      <div class="bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border border-zinc-900 dark:border-zinc-100 rounded-xl p-4 flex flex-col justify-between">
+        <div>
+          <span class="text-xs text-zinc-300 dark:text-zinc-600">Accuracy</span>
+          <p id="m-accuracy" class="text-2xl font-semibold mt-1">-</p>
+        </div>
+        <p class="text-[11px] text-zinc-400 dark:text-zinc-600 mt-2">Proporsi prediksi benar dari total data uji 20%.</p>
       </div>
-      <div class="bg-white border border-zinc-200 rounded-xl p-4">
-        <span class="text-xs text-zinc-500">Macro F1-Score</span>
-        <p id="m-macro-f1" class="text-2xl font-semibold text-zinc-900 mt-1">-</p>
+      <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors rounded-xl p-4 flex flex-col justify-between">
+        <div>
+          <span class="text-xs text-zinc-500 dark:text-zinc-400">Macro F1-Score</span>
+          <p id="m-macro-f1" class="text-2xl font-semibold text-zinc-900 dark:text-zinc-100 mt-1">-</p>
+        </div>
+        <p class="text-[11px] text-zinc-400 dark:text-zinc-500 mt-2">Rata-rata F1 seluruh 6 kelas (sensitif pada kelas minoritas).</p>
       </div>
-      <div class="bg-white border border-zinc-200 rounded-xl p-4">
-        <span class="text-xs text-zinc-500">Weighted F1-Score</span>
-        <p id="m-weighted-f1" class="text-2xl font-semibold text-zinc-900 mt-1">-</p>
+      <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors rounded-xl p-4 flex flex-col justify-between">
+        <div>
+          <span class="text-xs text-zinc-500 dark:text-zinc-400">Weighted F1-Score</span>
+          <p id="m-weighted-f1" class="text-2xl font-semibold text-zinc-900 dark:text-zinc-100 mt-1">-</p>
+        </div>
+        <p class="text-[11px] text-zinc-400 dark:text-zinc-500 mt-2">Rata-rata F1 tertimbang sesuai jumlah sampel tiap kelas.</p>
       </div>
-      <div class="bg-white border border-zinc-200 rounded-xl p-4">
-        <span class="text-xs text-zinc-500">Total Data Latih + Uji</span>
-        <p id="m-rows" class="text-2xl font-semibold text-zinc-900 mt-1">-</p>
+      <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors rounded-xl p-4 flex flex-col justify-between">
+        <div>
+          <span class="text-xs text-zinc-500 dark:text-zinc-400">Total Data Latih + Uji</span>
+          <p id="m-rows" class="text-2xl font-semibold text-zinc-900 dark:text-zinc-100 mt-1">-</p>
+        </div>
+        <p class="text-[11px] text-zinc-400 dark:text-zinc-500 mt-2">Split terstratifikasi 80% latih / 20% uji.</p>
       </div>
     </div>
 
-    <div class="bg-white border border-zinc-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-600">
-      <span><strong>Algoritma:</strong> <span id="m-algo">-</span></span>
-      <span><strong>Terakhir Dilatih:</strong> <span id="m-trained-at">-</span></span>
+    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-600 dark:text-zinc-400">
+      <span><strong class="text-zinc-900 dark:text-zinc-200">Algoritma:</strong> <span id="m-algo">-</span></span>
+      <span><strong class="text-zinc-900 dark:text-zinc-200">Terakhir Dilatih:</strong> <span id="m-trained-at">-</span></span>
     </div>
 
     <!-- Per Class Table -->
-    <div class="bg-white border border-zinc-200 rounded-xl p-5 space-y-3 overflow-x-auto">
-      <h2 class="text-sm font-semibold text-zinc-900">Metrik Evaluasi per Kategori Topik</h2>
+    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 space-y-3 overflow-x-auto">
+      <h2 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Metrik Evaluasi per Kategori Topik</h2>
       <table class="w-full text-left border-collapse text-xs">
         <thead>
-          <tr class="border-b border-zinc-200 text-zinc-500">
+          <tr class="border-b border-zinc-200 dark:border-zinc-800 text-zinc-500 dark:text-zinc-400">
             <th class="py-2 pr-4 font-medium">Topik</th>
             <th class="py-2 px-3 font-medium">Precision</th>
             <th class="py-2 px-3 font-medium">Recall</th>
@@ -74,16 +108,23 @@
             <th class="py-2 pl-3 font-medium text-right">Support (Data Uji)</th>
           </tr>
         </thead>
-        <tbody id="per-class-body" class="divide-y divide-zinc-100"></tbody>
+        <tbody id="per-class-body" class="divide-y divide-zinc-100 dark:divide-zinc-800"></tbody>
       </table>
     </div>
 
-    <!-- Confusion Matrix -->
-    <div class="bg-white border border-zinc-200 rounded-xl p-5 space-y-3 overflow-x-auto">
-      <div>
-        <h2 class="text-sm font-semibold text-zinc-900">Confusion Matrix (Data Uji 20%)</h2>
-        <p class="text-xs text-zinc-500 mt-0.5">Baris = Label Aktual, Kolom = Prediksi Model.</p>
+    <!-- Confusion Matrix (Ramah Orang Awam) -->
+    <div class="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-5 space-y-4 overflow-x-auto">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">Ringkasan Ketepatan Tebakan Model (Confusion Matrix)</h2>
+          <p class="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">Menunjukkan seberapa sering tebakan model sesuai dengan kategori aslinya pada 20% data uji.</p>
+        </div>
+        <div class="flex items-center gap-3 text-[11px] text-zinc-500 dark:text-zinc-400">
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500/60 inline-block"></span> Tebakan Tepat</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-red-500/45 inline-block"></span> Salah Kategori</span>
+        </div>
       </div>
+      <div id="cm-summary" class="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-[#F9F9FB] dark:bg-zinc-950 p-3 text-xs text-zinc-600 dark:text-zinc-300 space-y-1"></div>
       <table id="cm-table" class="w-full text-center border-collapse text-[11px]"></table>
     </div>
   </div>
@@ -96,66 +137,128 @@
   const loadingTextEl = document.getElementById('model-loading-text');
   const errorEl = document.getElementById('model-error');
   const contentEl = document.getElementById('model-content');
+  const pipelineSection = document.getElementById('pipeline-section');
+  const successBanner = document.getElementById('model-success-banner');
+  const successMsg = document.getElementById('model-success-msg');
   const retrainBtn = document.getElementById('retrain-btn');
   const syncKaggleBtn = document.getElementById('sync-kaggle-btn');
   const uploadCsvInput = document.getElementById('upload-csv-input');
 
+  const STAGE_DEFS = [
+    { key: 'acquisition', num: '01', title: 'Akuisisi Data Mentah' },
+    { key: 'cleaning', num: '02', title: 'Data Cleaning & Preprocessing (NLP)' },
+    { key: 'training', num: '03', title: 'Training Model & Split 80/20 Stratified' },
+    { key: 'ready', num: '04', title: 'Evaluasi & Ekspor Artefak Siap Pakai' }
+  ];
+
+  let liveStageState = {};
+  let allStagesExpanded = false;
+
   document.getElementById('model-retry').addEventListener('click', loadMetrics);
-  retrainBtn.addEventListener('click', retrainModel);
-  syncKaggleBtn.addEventListener('click', syncFromKaggle);
+  retrainBtn.addEventListener('click', () => runStreamPipeline('/api/retrain-stream', 'Model berhasil dilatih ulang'));
+  syncKaggleBtn.addEventListener('click', () => runStreamPipeline('/api/sync-kaggle-stream', 'Sinkronisasi Kaggle berhasil'));
   uploadCsvInput.addEventListener('change', uploadCsvDataset);
+  document.getElementById('toggle-all-stages').addEventListener('click', () => setAllStages(!allStagesExpanded));
+
+  function showSuccess(msg) {
+    successMsg.textContent = msg;
+    successBanner.classList.remove('hidden');
+  }
 
   async function loadMetrics() {
-    setBusy(true, 'Memuat metrik evaluasi model...');
+    setBusy(true, 'Memuat metrik evaluasi model...', false);
     try {
       const res = await fetch('/api/model-info');
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || 'Gagal memuat metrik.');
-      renderMetrics(data);
+      renderMetrics(data, false);
       loadingEl.classList.add('hidden');
+      pipelineSection.classList.remove('hidden');
       contentEl.classList.remove('hidden');
     } catch (err) {
       loadingEl.classList.add('hidden');
       document.getElementById('model-error-msg').textContent = err.message;
       errorEl.classList.remove('hidden');
     } finally {
-      setBusy(false);
+      setBusy(false, '', false);
     }
   }
 
-  async function retrainModel() {
-    setBusy(true, 'Sedang melatih ulang model dari dataset terbaru...');
-    try {
-      const res = await fetch('/api/retrain', { method: 'POST' });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || 'Gagal melatih ulang model.');
-      renderMetrics(data);
-      loadingEl.classList.add('hidden');
-      contentEl.classList.remove('hidden');
-    } catch (err) {
-      loadingEl.classList.add('hidden');
-      document.getElementById('model-error-msg').textContent = err.message;
-      errorEl.classList.remove('hidden');
-    } finally {
-      setBusy(false);
-    }
-  }
+  async function runStreamPipeline(endpoint, successPrefix) {
+    retrainBtn.disabled = true;
+    syncKaggleBtn.disabled = true;
+    loadingEl.classList.add('hidden');
+    errorEl.classList.add('hidden');
+    successBanner.classList.add('hidden');
+    contentEl.classList.add('hidden');
+    pipelineSection.classList.remove('hidden');
 
-  async function syncFromKaggle() {
-    setBusy(true, 'Mengunduh dataset terbaru dari Kaggle dan melatih ulang model...');
+    liveStageState = {
+      acquisition: { status: 'pending', message: 'Menunggu...', data: null, open: false },
+      cleaning: { status: 'pending', message: 'Menunggu...', data: null, open: false },
+      training: { status: 'pending', message: 'Menunggu...', data: null, open: false },
+      ready: { status: 'pending', message: 'Menunggu...', data: null, open: false }
+    };
+    renderLiveStages();
+
     try {
-      const res = await fetch('/api/sync-kaggle', { method: 'POST' });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || 'Gagal sinkronisasi dari Kaggle.');
-      renderMetrics(data);
-      loadingEl.classList.add('hidden');
-      contentEl.classList.remove('hidden');
+      const res = await fetch(endpoint, { method: 'POST' });
+      if (!res.ok || !res.body) {
+        throw new Error('Gagal memulai proses streaming pipeline.');
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      let buffer = '';
+      let finalMetrics = null;
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (!trimmed) continue;
+          const evt = JSON.parse(trimmed);
+
+          if (evt.type === 'status') {
+            liveStageState[evt.stage] = {
+              status: 'loading',
+              message: evt.message,
+              data: null,
+              open: false
+            };
+            renderLiveStages();
+          } else if (evt.type === 'stage') {
+            liveStageState[evt.key] = {
+              status: 'done',
+              message: buildStageSummary(evt.key, evt.data),
+              data: evt.data,
+              open: true
+            };
+            renderLiveStages();
+          } else if (evt.type === 'done') {
+            finalMetrics = evt.metrics;
+          } else if (evt.type === 'error') {
+            throw new Error(evt.detail || 'Terjadi kesalahan saat memproses pipeline.');
+          }
+        }
+      }
+
+      if (finalMetrics) {
+        renderMetrics(finalMetrics, true, true);
+        contentEl.classList.remove('hidden');
+        showSuccess(`${successPrefix}! Total ${finalMetrics.dataset_rows.toLocaleString('id-ID')} artikel dimuat & model siap dipakai.`);
+      }
     } catch (err) {
-      loadingEl.classList.add('hidden');
       document.getElementById('model-error-msg').textContent = err.message;
       errorEl.classList.remove('hidden');
     } finally {
-      setBusy(false);
+      retrainBtn.disabled = false;
+      syncKaggleBtn.disabled = false;
     }
   }
 
@@ -165,25 +268,27 @@
     const formData = new FormData();
     formData.append('file', file);
 
-    setBusy(true, `Mengunggah ${file.name} dan melatih ulang model...`);
+    setBusy(true, `Mengunggah ${file.name} dan melatih ulang model...`, true);
     try {
       const res = await fetch('/api/upload-dataset', { method: 'POST', body: formData });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || 'Gagal mengunggah CSV.');
-      renderMetrics(data);
+      renderMetrics(data, true);
       loadingEl.classList.add('hidden');
+      pipelineSection.classList.remove('hidden');
       contentEl.classList.remove('hidden');
+      showSuccess(`File ${file.name} berhasil diterapkan (${data.dataset_rows.toLocaleString('id-ID')} baris).`);
     } catch (err) {
       loadingEl.classList.add('hidden');
       document.getElementById('model-error-msg').textContent = err.message;
       errorEl.classList.remove('hidden');
     } finally {
       uploadCsvInput.value = '';
-      setBusy(false);
+      setBusy(false, '', false);
     }
   }
 
-  function setBusy(busy, message = '') {
+  function setBusy(busy, message = '', hidePipeline = true) {
     retrainBtn.disabled = busy;
     syncKaggleBtn.disabled = busy;
     if (busy) {
@@ -191,10 +296,12 @@
       loadingEl.classList.remove('hidden');
       errorEl.classList.add('hidden');
       contentEl.classList.add('hidden');
+      successBanner.classList.add('hidden');
+      if (hidePipeline) pipelineSection.classList.add('hidden');
     }
   }
 
-  function renderMetrics(data) {
+  function renderMetrics(data, expandStages = false, skipStageRerender = false) {
     document.getElementById('m-accuracy').textContent = `${(data.accuracy * 100).toFixed(1)}%`;
     document.getElementById('m-macro-f1').textContent = `${(data.macro_f1 * 100).toFixed(1)}%`;
     document.getElementById('m-weighted-f1').textContent = `${(data.weighted_f1 * 100).toFixed(1)}%`;
@@ -202,13 +309,17 @@
     document.getElementById('m-algo').textContent = data.algorithm;
     document.getElementById('m-trained-at').textContent = data.trained_at;
 
+    if (!skipStageRerender) {
+      renderPipelineStages(data.pipeline_stages, expandStages);
+    }
+
     document.getElementById('per-class-body').innerHTML = data.per_class.map(row => `
       <tr>
-        <td class="py-2.5 pr-4"><span class="px-2 py-0.5 rounded font-medium ${window.getTopicBadgeClass(row.topic)}">${row.topic}</span></td>
-        <td class="py-2.5 px-3 text-zinc-700">${(row.precision * 100).toFixed(1)}%</td>
-        <td class="py-2.5 px-3 text-zinc-700">${(row.recall * 100).toFixed(1)}%</td>
-        <td class="py-2.5 px-3 font-semibold text-zinc-900">${(row.f1 * 100).toFixed(1)}%</td>
-        <td class="py-2.5 pl-3 text-right text-zinc-500">${row.support}</td>
+        <td class="py-2.5 pr-4">${window.renderTopicChip(row.topic)}</td>
+        <td class="py-2.5 px-3 text-zinc-700 dark:text-zinc-300">${(row.precision * 100).toFixed(1)}%</td>
+        <td class="py-2.5 px-3 text-zinc-700 dark:text-zinc-300">${(row.recall * 100).toFixed(1)}%</td>
+        <td class="py-2.5 px-3 font-semibold text-zinc-900 dark:text-zinc-100">${(row.f1 * 100).toFixed(1)}%</td>
+        <td class="py-2.5 pl-3 text-right text-zinc-500 dark:text-zinc-400">${row.support}</td>
       </tr>
     `).join('');
 
@@ -216,17 +327,189 @@
     const cm = data.confusion_matrix;
     const maxVal = Math.max(...cm.flat(), 1);
 
-    const headerRow = `<tr><th class="p-2 text-left text-zinc-500 border-b border-zinc-200">Aktual \\ Prediksi</th>${classes.map(c => `<th class="p-2 text-zinc-600 border-b border-zinc-200 font-medium">${c}</th>`).join('')}</tr>`;
+    let totalTest = 0;
+    let totalCorrect = 0;
+    let topMistake = { count: 0, actual: '', predicted: '' };
+
+    cm.forEach((row, rIdx) => {
+      row.forEach((val, cIdx) => {
+        totalTest += val;
+        if (rIdx === cIdx) {
+          totalCorrect += val;
+        } else if (val > topMistake.count) {
+          topMistake = { count: val, actual: classes[rIdx], predicted: classes[cIdx] };
+        }
+      });
+    });
+
+    const correctPct = totalTest > 0 ? ((totalCorrect / totalTest) * 100).toFixed(1) : '0.0';
+    const summaryEl = document.getElementById('cm-summary');
+    summaryEl.innerHTML = `
+      <p><strong>Hasil Keseluruhan:</strong> Dari <strong>${totalTest.toLocaleString('id-ID')}</strong> berita uji, model menebak tepat sebanyak <strong>${totalCorrect.toLocaleString('id-ID')} berita (${correctPct}%)</strong>.</p>
+      ${topMistake.count > 0 ? `<p><strong>Kekeliruan Terbanyak:</strong> Sebanyak <strong>${topMistake.count}</strong> berita kategori <em>${window.escapeHtml(topMistake.actual)}</em> ikut terbaca sebagai <em>${window.escapeHtml(topMistake.predicted)}</em> (arah kursor ke angka di tabel untuk detail).</p>` : ''}
+    `;
+
+    const headerRow = `<tr><th class="p-2 text-left text-zinc-500 dark:text-zinc-400 border-b border-zinc-200 dark:border-zinc-800">Kategori Asli \\ Tebakan Model</th>${classes.map(c => `<th class="p-2 text-zinc-600 dark:text-zinc-300 border-b border-zinc-200 dark:border-zinc-800 font-medium">${window.escapeHtml(c)}</th>`).join('')}</tr>`;
     const bodyRows = cm.map((row, rIdx) => {
+      const rowTotal = row.reduce((a, b) => a + b, 0) || 1;
       const cells = row.map((val, cIdx) => {
-        const alpha = val === 0 ? 0 : Math.max(0.08, Math.min(0.85, val / maxVal));
-        const bg = rIdx === cIdx ? `rgba(16, 185, 129, ${alpha})` : `rgba(239, 68, 68, ${alpha * 0.6})`;
-        return `<td class="p-2 border border-zinc-100 font-medium text-zinc-800" style="background-color: ${bg}">${val}</td>`;
+        const pct = ((val / rowTotal) * 100).toFixed(0);
+        const alpha = val === 0 ? 0 : Math.max(0.08, Math.min(0.75, val / maxVal));
+        const bg = rIdx === cIdx ? `rgba(16, 185, 129, ${alpha})` : `rgba(239, 68, 68, ${alpha * 0.55})`;
+        const tooltip = `Kategori asli '${classes[rIdx]}' ditebak '${classes[cIdx]}' sebanyak ${val} kali (${((val / rowTotal) * 100).toFixed(1)}%)`;
+        return `<td title="${window.escapeHtml(tooltip)}" class="p-2 border border-zinc-100 dark:border-zinc-800 font-medium text-zinc-800 dark:text-zinc-200" style="background-color: ${bg}"><div>${val}</div>${val > 0 ? `<div class="text-[10px] font-normal text-zinc-500 dark:text-zinc-400">${pct}%</div>` : ''}</td>`;
       }).join('');
-      return `<tr><td class="p-2 text-left font-medium text-zinc-700 border-r border-zinc-200">${classes[rIdx]}</td>${cells}</tr>`;
+      return `<tr><td class="p-2 text-left font-medium text-zinc-700 dark:text-zinc-300 border-r border-zinc-200 dark:border-zinc-800">${window.escapeHtml(classes[rIdx])}</td>${cells}</tr>`;
     }).join('');
 
     document.getElementById('cm-table').innerHTML = `<thead>${headerRow}</thead><tbody>${bodyRows}</tbody>`;
+  }
+
+  function buildStageSummary(key, d) {
+    if (!d) return '';
+    if (key === 'acquisition') return `${d.rows.toLocaleString('id-ID')} baris × ${d.cols} kolom • ${d.source}`;
+    if (key === 'cleaning') return `${d.vocab_size.toLocaleString('id-ID')} fitur TF-IDF • ${d.stopwords_removed} stopword dibuang`;
+    if (key === 'training') return `${d.train_size.toLocaleString('id-ID')} latih / ${d.test_size.toLocaleString('id-ID')} uji • ${d.duration_sec} detik`;
+    if (key === 'ready') return `Accuracy ${(d.accuracy * 100).toFixed(1)}% • Macro F1 ${(d.macro_f1 * 100).toFixed(1)}%`;
+    return '';
+  }
+
+  function buildStageBodyHtml(key, d) {
+    if (!d) return '';
+    if (key === 'acquisition') {
+      return `
+        <div class="space-y-2">
+          <p class="text-xs text-zinc-500 dark:text-zinc-400">Cuplikan 3 baris pertama dataset sebelum diproses:</p>
+          <div class="space-y-2">
+            ${d.samples.map(s => `
+              <div class="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-[#F9F9FB] dark:bg-zinc-950 p-2.5 text-xs space-y-1">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  ${window.renderTopicChip(s.topic)}
+                  <span class="text-[11px] text-zinc-400">${window.escapeHtml(s.published_at)}</span>
+                </div>
+                <p class="font-medium text-zinc-900 dark:text-zinc-100">${window.escapeHtml(s.title)}</p>
+                <p class="text-zinc-500 dark:text-zinc-400">${window.escapeHtml(s.body_preview)}</p>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+    if (key === 'cleaning') {
+      return `
+        <div class="space-y-2.5 text-xs">
+          <p class="text-zinc-500 dark:text-zinc-400">Nilai kosong <code>excerpt</code> yang ditangani fallback: <strong>${d.null_excerpt_filled.toLocaleString('id-ID')}</strong> baris. Perbandingan teks sebelum vs sesudah <code>clean_text()</code>:</p>
+          ${d.samples.map((s, idx) => `
+            <div class="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-[#F9F9FB] dark:bg-zinc-950 p-2.5 space-y-1.5">
+              <div><span class="font-semibold text-zinc-700 dark:text-zinc-300">Sampel #${idx + 1} Sebelum:</span> <span class="text-zinc-500 dark:text-zinc-400">${window.escapeHtml(s.before)}</span></div>
+              <div><span class="font-semibold text-zinc-700 dark:text-zinc-300">Sampel #${idx + 1} Sesudah:</span> <span class="font-mono text-[11px] text-zinc-800 dark:text-zinc-200">${window.escapeHtml(s.after)}</span></div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+    if (key === 'training') {
+      return `
+        <div class="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-[#F9F9FB] dark:bg-zinc-950 p-3 text-xs space-y-1 text-zinc-600 dark:text-zinc-300">
+          <p><strong>Algoritma:</strong> ${window.escapeHtml(d.algorithm)}</p>
+          <p><strong>Pembagian Data:</strong> ${d.train_size.toLocaleString('id-ID')} data latih (80%) &amp; ${d.test_size.toLocaleString('id-ID')} data uji (20%) secara terstratifikasi</p>
+          <p><strong>Waktu Training Model:</strong> ${d.duration_sec} detik</p>
+        </div>
+      `;
+    }
+    if (key === 'ready') {
+      return `
+        <div class="rounded-lg border border-zinc-200 dark:border-zinc-800 bg-[#F9F9FB] dark:bg-zinc-950 p-3 text-xs space-y-1.5 text-zinc-600 dark:text-zinc-300">
+          <p><strong>Status:</strong> <span class="text-emerald-600 dark:text-emerald-400 font-medium">${window.escapeHtml(d.status)}</span></p>
+          <div>
+            <strong>Artefak Tersimpan:</strong>
+            <div class="flex flex-wrap gap-1.5 mt-1">
+              ${d.artifacts.map(a => `<code class="text-[11px] px-2 py-0.5 rounded bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700">${window.escapeHtml(a)}</code>`).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    return '';
+  }
+
+  function renderLiveStages() {
+    const container = document.getElementById('pipeline-stages-list');
+    container.innerHTML = STAGE_DEFS.map((def, idx) => {
+      const st = liveStageState[def.key] || { status: 'pending', message: 'Menunggu...', data: null, open: false };
+      let indicatorHtml = `<span class="w-6 shrink-0 text-xs font-mono font-semibold text-zinc-300 dark:text-zinc-600">${def.num}</span>`;
+      if (st.status === 'loading') {
+        indicatorHtml = `<span class="w-6 shrink-0 flex items-center"><span class="inline-block w-3.5 h-3.5 border-2 border-zinc-300 dark:border-zinc-700 border-t-zinc-900 dark:border-t-zinc-100 rounded-full animate-spin"></span></span>`;
+      } else if (st.status === 'done') {
+        indicatorHtml = `<span class="w-6 shrink-0 flex items-center text-emerald-600 dark:text-emerald-400"><svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg></span>`;
+      }
+
+      const bodyHtml = st.status === 'done' ? buildStageBodyHtml(def.key, st.data) : '';
+      const isMuted = st.status === 'pending' ? 'opacity-50' : '';
+
+      return `
+        <div class="py-2.5 ${isMuted}">
+          <button type="button" ${st.status === 'done' ? `onclick="toggleStage(${idx})"` : 'disabled'} class="w-full flex items-center justify-between gap-3 text-left py-1 ${st.status === 'done' ? 'hover:opacity-80 cursor-pointer' : 'cursor-default'} transition">
+            <div class="flex items-center gap-3 min-w-0">
+              ${indicatorHtml}
+              <div class="min-w-0">
+                <span class="text-xs font-semibold text-zinc-900 dark:text-zinc-100 block">${def.title}</span>
+                <span class="text-[11px] text-zinc-500 dark:text-zinc-400 block truncate">${window.escapeHtml(st.message)}</span>
+              </div>
+            </div>
+            ${st.status === 'done' ? `<svg id="stage-arrow-${idx}" class="w-4 h-4 shrink-0 text-zinc-400 transition-transform duration-200 ${st.open ? 'rotate-180' : ''}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>` : ''}
+          </button>
+          ${st.status === 'done' ? `<div id="stage-body-${idx}" class="${st.open ? '' : 'hidden'} pl-9 pt-2.5 pb-1 animate-fade-in-up">${bodyHtml}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderPipelineStages(stages, expandByDefault = false) {
+    const container = document.getElementById('pipeline-stages-list');
+    if (!stages) {
+      container.innerHTML = '<p class="text-xs text-zinc-500 py-3">Klik Latih Ulang Model atau Sync dari Kaggle untuk melihat output tiap tahap.</p>';
+      return;
+    }
+
+    STAGE_DEFS.forEach(def => {
+      const d = stages[def.key];
+      liveStageState[def.key] = {
+        status: 'done',
+        message: buildStageSummary(def.key, d),
+        data: d,
+        open: expandByDefault
+      };
+    });
+    allStagesExpanded = expandByDefault;
+    const toggleIcon = document.getElementById('toggle-all-icon');
+    if (toggleIcon) toggleIcon.classList.toggle('rotate-180', allStagesExpanded);
+    renderLiveStages();
+  }
+
+  window.toggleStage = function (idx) {
+    const body = document.getElementById(`stage-body-${idx}`);
+    const arrow = document.getElementById(`stage-arrow-${idx}`);
+    const isHidden = body.classList.toggle('hidden');
+    if (!isHidden) {
+      body.classList.add('animate-fade-in-up');
+      arrow.classList.add('rotate-180');
+    } else {
+      arrow.classList.remove('rotate-180');
+    }
+  };
+
+  function setAllStages(open) {
+    allStagesExpanded = open;
+    const toggleIcon = document.getElementById('toggle-all-icon');
+    if (toggleIcon) toggleIcon.classList.toggle('rotate-180', open);
+    [0, 1, 2, 3].forEach(idx => {
+      const body = document.getElementById(`stage-body-${idx}`);
+      const arrow = document.getElementById(`stage-arrow-${idx}`);
+      if (!body || !arrow) return;
+      body.classList.toggle('hidden', !open);
+      arrow.classList.toggle('rotate-180', open);
+    });
   }
 
   loadMetrics();
